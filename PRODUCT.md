@@ -16,11 +16,11 @@ Individual users managing their personal daily tasks and monthly schedule across
 
 ## Product Purpose
 
-**FocusDay** is a minimalist, anti-overwhelm personal daily task manager and monthly calendar. It exists to help users decide what matters most each day and execute one task at a time without list anxiety, synchronizing seamlessly between mobile and desktop.
+**AgendaJ** is a minimalist, anti-overwhelm personal daily task manager and monthly calendar. It exists to help users decide what matters most each day and execute one task at a time without list anxiety, synchronizing seamlessly between mobile and desktop.
 
 ## Positioning
 
-Unlike conventional task managers that fragment work across nested folders, boards, and ambiguous priority labels, FocusDay enforces a single master daily list numbered strictly `#1` through `#N`—elevating `#1` into a dedicated *"Enfoque Principal #1"* focus card—and resolves every task cleanly through three explicit daily closure states (*Completa*, *Incompleta*, *Continuar mañana*).
+Unlike conventional task managers that fragment work across nested folders, boards, and ambiguous priority labels, AgendaJ enforces a single master daily list numbered strictly `#1` through `#N`—elevating `#1` into a dedicated *"Enfoque Principal #1"* focus card—and resolves every task cleanly through three explicit daily closure states (*Completa*, *Incompleta*, *Continuar mañana*).
 
 ## Operating Context
 
@@ -48,7 +48,7 @@ Unlike conventional task managers that fragment work across nested folders, boar
 
 ## Brand Commitments
 
-- **Product name:** FocusDay.
+- **Product name:** AgendaJ.
 - **Aesthetic mandate (binding):** Ultra-clean minimalist anti-overwhelm design—generous whitespace, soft rounded corners, crisp readable typography, zero visual noise.
 - **Category color mapping (binding):** Rose (`Cosas importantes`), Violet (`Importante negocios a futuro`), Blue (`Estudio`), Amber (`Oficio casa`), Emerald (`Juegos`).
 - **UI language (binding):** Spanish.

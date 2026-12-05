@@ -1,5 +1,5 @@
 ---
-name: FocusDay
+name: AgendaJ
 description: Gestor diario minimalista de tareas por prioridad estricta y calendario personal.
 colors:
   warm-paper: "#F8F7F4"
@@ -82,13 +82,13 @@ components:
     padding: "6px 14px"
 ---
 
-# Design System: FocusDay
+# Design System: AgendaJ
 
 ## Overview
 
 **Creative North Star: "Quiet Paper, One Active Focus"**
 
-FocusDay is an anti-overwhelm daily task manager built for calm, daylight-first execution across mobile PWA and desktop browsers. Rather than competing for attention with bright chrome or multi-column dashboards, the interface rests on a warm alabaster paper ground with crisp elevated white surfaces and obsidian ink typography.
+AgendaJ is an anti-overwhelm daily task manager built for calm, daylight-first execution across mobile PWA and desktop browsers. Rather than competing for attention with bright chrome or multi-column dashboards, the interface rests on a warm alabaster paper ground with crisp elevated white surfaces and obsidian ink typography.
 
 Visual energy is strictly reserved for functional signals: the elevated **Enfoque Principal #1** card and the five fixed semantic category colors. Everything else recedes so the user can identify, execute, and close one task at a time.
 
@@ -126,7 +126,7 @@ A restrained neutral paper-and-ink shell paired with five semantic category acce
 **Character:** Calm, crisp, highly legible workhorse UI sans-serif tuned with stylistic alternates (`cv02`, `cv03`, `cv04`, `cv11`) and `tabular-nums` for dates, priorities (`#1`–`#N`), and completion counters.
 
 ### Hierarchy
-- **Headline** (600, `1.5rem`, line-height `1.25`): Full Spanish date heading in Day Menu and FocusDay login title.
+- **Headline** (600, `1.5rem`, line-height `1.25`): Full Spanish date heading in Day Menu and AgendaJ login title.
 - **Title** (600, `1.125rem`, line-height `1.35`): Month/year heading and Focus `#1` task title.
 - **Body** (500, `0.9375rem`, line-height `1.45`): Pending task titles and form controls.
 - **Label** (500, `0.75rem`, line-height `1.3`): Filter pills, category badges, progress counters, and calendar weekday headers.

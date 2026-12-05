@@ -3,14 +3,14 @@ import { PwaRegistrar } from '@/components/PwaRegistrar';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FocusDay — Enfoque Diario',
+  title: 'AgendaJ — Enfoque Diario',
   description:
     'Gestor diario minimalista de tareas por prioridad estricta y calendario personal con diseño anti-abrumamiento.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'FocusDay',
+    title: 'AgendaJ',
   },
   icons: {
     icon: [

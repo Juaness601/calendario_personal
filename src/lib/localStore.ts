@@ -1,9 +1,9 @@
 import type { AppUser, Task } from '@/types/task';
 import { addDays, getTodayKey } from './dates';
 
-const USERS_KEY = 'focusday_local_users_v1';
-const SESSION_KEY = 'focusday_local_session_v1';
-const TASKS_PREFIX = 'focusday_local_tasks_v1_';
+const USERS_KEY = 'agendaj_local_users_v1';
+const SESSION_KEY = 'agendaj_local_session_v1';
+const TASKS_PREFIX = 'agendaj_local_tasks_v1_';
 
 interface StoredLocalUser {
   id: string;
@@ -108,13 +108,13 @@ export function localSignIn(email: string, password: string): { user?: AppUser; 
 }
 
 export function localEnterDemo(): AppUser {
-  const demoEmail = 'demo@focusday.app';
+  const demoEmail = 'demo@agendaj.app';
   const users = getStoredUsers();
   let demoUser = users.find((u) => u.email === demoEmail);
 
   if (!demoUser) {
     demoUser = {
-      id: 'demo-user-focusday',
+      id: 'demo-user-agendaj',
       email: demoEmail,
       password: 'demo-password',
       createdAt: new Date().toISOString(),

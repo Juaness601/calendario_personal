@@ -19,7 +19,7 @@ import {
 } from '@/lib/dates';
 import { getSortedPending } from '@/lib/priority';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { FocusDayLogo } from './FocusDayLogo';
+import { AgendaJLogo } from './AgendaJLogo';
 
 interface MonthlyCalendarViewProps {
   user: AppUser;
@@ -98,10 +98,10 @@ export function MonthlyCalendarView({
       {/* Top App Bar */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <FocusDayLogo size={34} className="shrink-0" />
+          <AgendaJLogo size={38} className="shrink-0 rounded-xl shadow-xs" />
           <div className="min-w-0">
             <h1 className="text-base font-semibold tracking-tight text-zinc-900 leading-tight">
-              FocusDay
+              AgendaJ
             </h1>
             <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
               {isSupabaseConfigured ? (

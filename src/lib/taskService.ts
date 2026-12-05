@@ -414,7 +414,7 @@ export function subscribeToRealtimeTasks(
   }
 
   const channel = supabase
-    .channel(`focusday-tasks-${userId}`)
+    .channel(`agendaj-tasks-${userId}`)
     .on(
       'postgres_changes',
       {

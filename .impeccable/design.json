@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-05T21:35:00.000Z",
-  "title": "Design System: FocusDay",
+  "title": "Design System: AgendaJ",
   "extensions": {
     "colorMeta": {
       "warm-paper": {
@@ -93,7 +93,7 @@
   ],
   "narrative": {
     "northStar": "Quiet Paper, One Active Focus",
-    "overview": "FocusDay is an anti-overwhelm daily task manager built for calm, daylight-first execution across mobile PWA and desktop browsers. Rather than competing for attention with bright chrome or multi-column dashboards, the interface rests on a warm alabaster paper ground with crisp elevated white surfaces and obsidian ink typography.",
+    "overview": "AgendaJ is an anti-overwhelm daily task manager built for calm, daylight-first execution across mobile PWA and desktop browsers. Rather than competing for attention with bright chrome or multi-column dashboards, the interface rests on a warm alabaster paper ground with crisp elevated white surfaces and obsidian ink typography.",
     "keyCharacteristics": [
       "Warm alabaster ground paired with pure white task surfaces and whisper-thin stone borders.",
       "Single-column strict priority hierarchy (#1 elevated above #2–#N, closed tasks tucked below).",

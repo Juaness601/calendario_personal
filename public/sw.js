@@ -1,7 +1,8 @@
-const CACHE_NAME = 'focusday-shell-v1';
+const CACHE_NAME = 'agendaj-shell-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
+  '/logo.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
@@ -47,10 +48,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static assets (_next/static, icons, manifest)
+  // Cache-first for static assets (_next/static, icons, logo, manifest)
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname === '/logo.png' ||
     url.pathname === '/manifest.json'
   ) {
     event.respondWith(

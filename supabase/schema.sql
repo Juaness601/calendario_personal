@@ -1,4 +1,4 @@
--- FocusDay — Esquema SQL para Supabase (PostgreSQL + RLS + Realtime)
+-- AgendaJ — Esquema SQL para Supabase (PostgreSQL + RLS + Realtime)
 -- Ejecuta este script completo en el SQL Editor de tu proyecto Supabase.
 
 -- 1. Tabla principal de tareas

@@ -5,7 +5,7 @@ import { ArrowRight, Cloud, Eye, EyeOff, HardDrive, Loader2 } from 'lucide-react
 import type { AppUser } from '@/types/task';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { enterLocalDemoAccount, signInWithEmail, signUpWithEmail } from '@/lib/taskService';
-import { FocusDayLogo } from './FocusDayLogo';
+import { AgendaJLogo } from './AgendaJLogo';
 
 interface AuthViewProps {
   onAuthenticated: (user: AppUser) => void;
@@ -70,8 +70,8 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     <main className="min-h-dvh flex flex-col items-center justify-center px-5 py-10">
       <div className="w-full max-w-[400px]">
         <div className="flex flex-col items-center text-center mb-8">
-          <FocusDayLogo size={48} className="mb-4 shadow-sm" />
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">FocusDay</h1>
+          <AgendaJLogo size={68} className="mb-4 rounded-2xl shadow-md" />
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">AgendaJ</h1>
           <p className="mt-1.5 text-sm text-zinc-600 max-w-[28ch] leading-relaxed">
             Una sola prioridad a la vez. Tu día ordenado del #1 al #N, sin ruido.
           </p>

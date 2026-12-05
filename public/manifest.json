@@ -1,6 +1,6 @@
 {
-  "name": "FocusDay — Enfoque Diario",
-  "short_name": "FocusDay",
+  "name": "AgendaJ — Enfoque Diario",
+  "short_name": "AgendaJ",
   "description": "Gestor diario minimalista de tareas por prioridad estricta y calendario personal.",
   "start_url": "/",
   "scope": "/",

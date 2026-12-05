@@ -188,7 +188,7 @@ export function FocusDayApp() {
   if (initializing) {
     return (
       <div className="min-h-dvh flex items-center justify-center">
-        <Loader2 className="w-5 h-5 animate-spin text-zinc-400" aria-label="Cargando FocusDay" />
+        <Loader2 className="w-5 h-5 animate-spin text-zinc-400" aria-label="Cargando AgendaJ" />
       </div>
     );
   }
