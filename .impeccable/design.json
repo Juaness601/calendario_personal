@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T21:35:00.000Z",
+  "title": "Design System: FocusDay",
+  "extensions": {
+    "colorMeta": {
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#F8F7F4",
+        "tonalRamp": ["#18181B", "#3F3F46", "#71717A", "#A1A1AA", "#D4D1C9", "#E7E5E0", "#F1EFEA", "#F8F7F4"]
+      },
+      "obsidian-ink": {
+        "role": "primary",
+        "displayName": "Obsidian Ink",
+        "canonical": "#18181B",
+        "tonalRamp": ["#09090B", "#18181B", "#27272A", "#3F3F46", "#52525B", "#71717A", "#A1A1AA", "#E4E4E7"]
+      },
+      "category-rose": {
+        "role": "secondary",
+        "displayName": "Cosas importantes (Rose)",
+        "canonical": "#E11D48",
+        "tonalRamp": ["#4C0519", "#881337", "#9F1239", "#BE123C", "#E11D48", "#F43F5E", "#FECDD3", "#FFF1F2"]
+      },
+      "category-violet": {
+        "role": "secondary",
+        "displayName": "Negocios a futuro (Violet)",
+        "canonical": "#7C3AED",
+        "tonalRamp": ["#2E1065", "#4C1D95", "#5B21B6", "#6D28D9", "#7C3AED", "#8B5CF6", "#DDD6FE", "#F5F3FF"]
+      },
+      "category-blue": {
+        "role": "secondary",
+        "displayName": "Estudio (Blue)",
+        "canonical": "#2563EB",
+        "tonalRamp": ["#172554", "#1E3A8A", "#1E40AF", "#1D4ED8", "#2563EB", "#3B82F6", "#BFDBFE", "#EFF6FF"]
+      },
+      "category-amber": {
+        "role": "secondary",
+        "displayName": "Oficio casa (Amber)",
+        "canonical": "#D97706",
+        "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#D97706", "#F59E0B", "#FDE68A", "#FFFBEB"]
+      },
+      "category-emerald": {
+        "role": "secondary",
+        "displayName": "Juegos (Emerald)",
+        "canonical": "#059669",
+        "tonalRamp": ["#022C22", "#064E3B", "#065F46", "#047857", "#059669", "#10B981", "#A7F3D0", "#ECFDF5"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Selected Spanish date header and login wordmark." },
+      "title": { "displayName": "Title", "purpose": "Month navigation header and Focus #1 task title." },
+      "body": { "displayName": "Body", "purpose": "Pending task titles and form fields." },
+      "label": { "displayName": "Label", "purpose": "Category badges, filter pills, and progress counters." }
+    },
+    "shadows": [
+      { "name": "card-ambient", "value": "0 1px 2px rgba(24, 24, 27, 0.04), 0 4px 12px rgba(24, 24, 27, 0.03)", "purpose": "Subtle lift for calendar surface and task cards." },
+      { "name": "focus-lift", "value": "0 2px 6px rgba(24, 24, 27, 0.06), 0 12px 28px -8px rgba(24, 24, 27, 0.1)", "purpose": "Emphasis depth for Enfoque Principal #1." },
+      { "name": "fab-shadow", "value": "0 8px 24px -4px rgba(24, 24, 27, 0.24), 0 2px 6px rgba(24, 24, 27, 0.12)", "purpose": "Floating + button elevation over scrollable list." }
+    ],
+    "motion": [
+      { "name": "ease-sheet", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Crisp 200ms entrance for modal/bottom-sheet drawer." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary obsidian button for auth submission and task creation.",
+      "html": "<button class=\"ds-btn-primary\">Agregar tarea</button>",
+      "css": ".ds-btn-primary { background: #18181B; color: #FFFFFF; border: none; border-radius: 12px; padding: 11px 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 150ms ease, transform 150ms ease; } .ds-btn-primary:hover { background: #27272A; } .ds-btn-primary:active { transform: scale(0.99); } .ds-btn-primary:focus-visible { outline: 2px solid #18181B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Category Filter Pill",
+      "kind": "chip",
+      "refersTo": "pill-filter",
+      "description": "Horizontal filter chip with semantic category indicator dot.",
+      "html": "<button class=\"ds-pill\"><span class=\"ds-pill-dot\"></span>Cosas importantes</button>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 9999px; border: 1px solid #E7E5E0; background: #FFFFFF; color: #3F3F46; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 150ms ease; } .ds-pill:hover { background: #F1EFEA; } .ds-pill-dot { width: 8px; height: 8px; border-radius: 9999px; background: #E11D48; }"
+    },
+    {
+      "name": "Focus #1 Card",
+      "kind": "card",
+      "refersTo": "card-focus",
+      "description": "Elevated Enfoque Principal #1 task card with inset category bar.",
+      "html": "<div class=\"ds-focus-card\"><div class=\"ds-focus-bar\"></div><div class=\"ds-focus-body\"><span class=\"ds-focus-badge\">Enfoque Principal #1</span><h3 class=\"ds-focus-title\">Definir propuesta clave</h3></div></div>",
+      "css": ".ds-focus-card { display: flex; gap: 14px; background: #FFFFFF; border: 2px solid #18181B; border-radius: 24px; padding: 20px; box-shadow: 0 2px 6px rgba(24,24,27,0.06), 0 12px 28px -8px rgba(24,24,27,0.1); } .ds-focus-bar { width: 6px; border-radius: 9999px; background: #E11D48; } .ds-focus-badge { display: inline-block; background: #18181B; color: #FFFFFF; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 9999px; } .ds-focus-title { margin: 10px 0 0; font-size: 18px; font-weight: 600; color: #18181B; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Quiet Paper, One Active Focus",
+    "overview": "FocusDay is an anti-overwhelm daily task manager built for calm, daylight-first execution across mobile PWA and desktop browsers. Rather than competing for attention with bright chrome or multi-column dashboards, the interface rests on a warm alabaster paper ground with crisp elevated white surfaces and obsidian ink typography.",
+    "keyCharacteristics": [
+      "Warm alabaster ground paired with pure white task surfaces and whisper-thin stone borders.",
+      "Single-column strict priority hierarchy (#1 elevated above #2–#N, closed tasks tucked below).",
+      "Category colors used strictly as functional metadata (inset side bar, category pill, filter chip), never as noisy full-card fills.",
+      "Tabular numerals across calendar dates, priority tags, and completion counters."
+    ],
+    "rules": [
+      {
+        "name": "The Functional Color Rule",
+        "body": "Category hues appear only on the inset side bar, category badge, and active category filter pill—never as full-bleed card backgrounds.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep #1 visually unmistakable above all remaining priorities.",
+      "Do preserve tabular-nums on every calendar day, priority badge, and progress counter.",
+      "Do keep touch targets >= 36px-44px on mobile controls and calendar cells."
+    ],
+    "donts": [
+      "Don't introduce nested sub-lists or folders that hide daily priority order.",
+      "Don't color entire cards with saturated category backgrounds.",
+      "Don't add decorative animations or heavy chrome that distract from executing #1."
+    ]
+  }
+}
