@@ -1,13 +1,16 @@
 import type { AppUser, Task } from '@/types/task';
 import { addDays, getTodayKey } from './dates';
 
-const USERS_KEY = 'agendaj_local_users_v1';
-const SESSION_KEY = 'agendaj_local_session_v1';
-const TASKS_PREFIX = 'agendaj_local_tasks_v1_';
+const USERS_KEY = 'agendaj_local_users_v2';
+const SESSION_KEY = 'agendaj_local_session_v2';
+const TASKS_PREFIX = 'agendaj_local_tasks_v2_';
+
+const USERNAME_REGEX = /^[a-z0-9._-]{3,32}$/;
 
 interface StoredLocalUser {
   id: string;
-  email: string;
+  username: string;
+  displayName: string;
   password: string;
   createdAt: string;
 }
@@ -57,72 +60,93 @@ function setLocalSession(user: AppUser | null): void {
   }
 }
 
-export function localSignUp(email: string, password: string): { user?: AppUser; error?: string } {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized || !normalized.includes('@')) {
-    return { error: 'Ingresa un correo electrónico válido.' };
+export function localSignUp(
+  username: string,
+  password: string
+): { user?: AppUser; error?: string } {
+  const displayName = username.trim();
+  const normalized = displayName.toLowerCase();
+
+  if (!USERNAME_REGEX.test(normalized)) {
+    return {
+      error:
+        'El usuario debe tener entre 3 y 32 caracteres (solo letras, números, punto, guion o guion bajo).',
+    };
   }
-  if (password.length < 6) {
-    return { error: 'La contraseña debe tener al menos 6 caracteres.' };
+  if (password.length < 4) {
+    return { error: 'La contraseña debe tener al menos 4 caracteres.' };
   }
 
   const users = getStoredUsers();
-  if (users.some((u) => u.email === normalized)) {
-    return { error: 'Ya existe una cuenta con ese correo. Inicia sesión.' };
+  if (users.some((u) => u.username === normalized)) {
+    return { error: 'Ese usuario ya existe. Inicia sesión con tu contraseña.' };
   }
 
   const created: StoredLocalUser = {
     id: generateId(),
-    email: normalized,
+    username: normalized,
+    displayName,
     password,
     createdAt: new Date().toISOString(),
   };
 
   saveStoredUsers([...users, created]);
-  const appUser: AppUser = { id: created.id, email: created.email };
+  const appUser: AppUser = {
+    id: created.id,
+    username: created.username,
+    displayName: created.displayName,
+  };
   setLocalSession(appUser);
   seedDemoTasksIfEmpty(appUser.id);
   return { user: appUser };
 }
 
-export function localSignIn(email: string, password: string): { user?: AppUser; error?: string } {
-  const normalized = email.trim().toLowerCase();
+export function localSignIn(
+  username: string,
+  password: string
+): { user?: AppUser; error?: string } {
+  const normalized = username.trim().toLowerCase();
   if (!normalized || !password) {
-    return { error: 'Completa tu correo y contraseña.' };
+    return { error: 'Ingresa tu usuario y contraseña.' };
   }
 
   const users = getStoredUsers();
-  const match = users.find((u) => u.email === normalized);
+  const match = users.find((u) => u.username === normalized);
 
-  if (!match) {
-    return { error: 'No encontramos una cuenta con ese correo. Crea una cuenta nueva o usa la cuenta de prueba.' };
+  if (!match || match.password !== password) {
+    return { error: 'Usuario o contraseña incorrectos.' };
   }
 
-  if (match.password !== password) {
-    return { error: 'Contraseña incorrecta. Verifica e intenta de nuevo.' };
-  }
-
-  const appUser: AppUser = { id: match.id, email: match.email };
+  const appUser: AppUser = {
+    id: match.id,
+    username: match.username,
+    displayName: match.displayName,
+  };
   setLocalSession(appUser);
   return { user: appUser };
 }
 
 export function localEnterDemo(): AppUser {
-  const demoEmail = 'demo@agendaj.app';
+  const demoUsername = 'demo';
   const users = getStoredUsers();
-  let demoUser = users.find((u) => u.email === demoEmail);
+  let demoUser = users.find((u) => u.username === demoUsername);
 
   if (!demoUser) {
     demoUser = {
       id: 'demo-user-agendaj',
-      email: demoEmail,
-      password: 'demo-password',
+      username: demoUsername,
+      displayName: 'demo',
+      password: 'demo',
       createdAt: new Date().toISOString(),
     };
     saveStoredUsers([...users, demoUser]);
   }
 
-  const appUser: AppUser = { id: demoUser.id, email: demoUser.email, name: 'Cuenta de prueba' };
+  const appUser: AppUser = {
+    id: demoUser.id,
+    username: demoUser.username,
+    displayName: demoUser.displayName,
+  };
   setLocalSession(appUser);
   seedDemoTasksIfEmpty(appUser.id);
   return appUser;
@@ -159,7 +183,6 @@ function seedDemoTasksIfEmpty(userId: string): void {
   const now = new Date().toISOString();
 
   const initialTasks: Task[] = [
-    // Ayer: todas completadas (punto verde esmeralda en calendario)
     {
       id: generateId(),
       user_id: userId,
@@ -180,7 +203,6 @@ function seedDemoTasksIfEmpty(userId: string): void {
       status: 'completed',
       created_at: now,
     },
-    // Hace 2 días: completadas
     {
       id: generateId(),
       user_id: userId,
@@ -191,12 +213,11 @@ function seedDemoTasksIfEmpty(userId: string): void {
       status: 'completed',
       created_at: now,
     },
-    // Hoy: 4 pendientes + 1 completada (punto ámbar en calendario, muestra #1 en Enfoque Principal)
     {
       id: generateId(),
       user_id: userId,
       task_date: today,
-      title: 'Definir propuesta clave y enviar correo de confirmación',
+      title: 'Definir propuesta clave y enviar confirmación',
       category: 'cosas_importantes',
       priority: 1,
       status: 'pending',
@@ -242,7 +263,6 @@ function seedDemoTasksIfEmpty(userId: string): void {
       status: 'completed',
       created_at: now,
     },
-    // Mañana: 1 tarea planificada (punto ámbar)
     {
       id: generateId(),
       user_id: userId,

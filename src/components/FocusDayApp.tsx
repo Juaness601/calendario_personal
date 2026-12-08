@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { AppUser, Task, TaskCategory, TaskStatus } from '@/types/task';
 import { formatShortSpanishDate, getTodayKey, parseDateKey } from '@/lib/dates';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import {
   closeTask,
   createTaskWithPriority,
@@ -30,6 +31,7 @@ export function FocusDayApp() {
   const [user, setUser] = useState<AppUser | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<{ year: number; month: number }>(() => {
@@ -39,6 +41,7 @@ export function FocusDayApp() {
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
 
   const showToast = useCallback((nextToast: ToastState) => {
     setToast(nextToast);
@@ -51,23 +54,45 @@ export function FocusDayApp() {
     }, 4200);
   }, []);
 
-  const loadTasksForUser = useCallback(async (userId: string) => {
-    setLoadingTasks(true);
-    try {
-      const loaded = await fetchAllUserTasks(userId);
-      setTasks(loaded);
-    } catch {
-      showToast({ message: 'No se pudieron sincronizar las tareas.' });
-    } finally {
-      setLoadingTasks(false);
-    }
-  }, [showToast]);
+  const loadTasksForUser = useCallback(
+    async (userId: string, options?: { silent?: boolean }) => {
+      if (options?.silent) {
+        setSyncing(true);
+      } else {
+        setLoadingTasks(true);
+      }
+      try {
+        const loaded = await fetchAllUserTasks(userId);
+        if (activeUserIdRef.current === userId) {
+          setTasks(loaded);
+        }
+      } catch (err) {
+        if (!options?.silent) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'No se pudieron sincronizar las tareas.';
+          showToast({ message });
+        }
+      } finally {
+        if (options?.silent) {
+          setSyncing(false);
+        } else {
+          setLoadingTasks(false);
+        }
+      }
+    },
+    [showToast]
+  );
 
+  // Initial session hydration
   useEffect(() => {
     let active = true;
+
     fetchCurrentUser()
       .then((currentUser) => {
         if (!active) return;
+        activeUserIdRef.current = currentUser?.id ?? null;
         setUser(currentUser);
         if (currentUser) {
           void loadTasksForUser(currentUser.id);
@@ -82,16 +107,33 @@ export function FocusDayApp() {
     };
   }, [loadTasksForUser]);
 
-  // Realtime sync subscription when Supabase is active
+  // Realtime sync + mobile PWA resume (visibilitychange / focus / online)
   useEffect(() => {
-    if (!user) return;
-    const unsubscribe = subscribeToRealtimeTasks(user.id, () => {
-      void fetchAllUserTasks(user.id)
-        .then((fresh) => setTasks(fresh))
-        .catch(() => undefined);
-    });
-    return unsubscribe;
-  }, [user]);
+    if (!user || !isSupabaseConfigured) return;
+
+    const resyncQuietly = () => {
+      void loadTasksForUser(user.id, { silent: true });
+    };
+
+    const unsubscribeRealtime = subscribeToRealtimeTasks(user.id, resyncQuietly);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        resyncQuietly();
+      }
+    };
+
+    window.addEventListener('focus', resyncQuietly);
+    window.addEventListener('online', resyncQuietly);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      unsubscribeRealtime();
+      window.removeEventListener('focus', resyncQuietly);
+      window.removeEventListener('online', resyncQuietly);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user, loadTasksForUser]);
 
   useEffect(() => {
     return () => {
@@ -107,6 +149,7 @@ export function FocusDayApp() {
   }, [tasks, selectedDateKey]);
 
   function handleAuthenticated(nextUser: AppUser) {
+    activeUserIdRef.current = nextUser.id;
     setUser(nextUser);
     setSelectedDateKey(null);
     void loadTasksForUser(nextUser.id);
@@ -114,9 +157,17 @@ export function FocusDayApp() {
 
   async function handleSignOut() {
     await signOutUser();
+    activeUserIdRef.current = null;
     setUser(null);
     setTasks([]);
     setSelectedDateKey(null);
+  }
+
+  function handleManualSync() {
+    if (!user || !isSupabaseConfigured) return;
+    void loadTasksForUser(user.id, { silent: true }).then(() => {
+      showToast({ message: 'Datos sincronizados con la nube' });
+    });
   }
 
   function handleJumpToToday() {
@@ -136,53 +187,84 @@ export function FocusDayApp() {
     priority: number;
   }) {
     if (!user || !selectedDateKey) return;
-    const updated = await createTaskWithPriority(tasks, user.id, {
-      task_date: selectedDateKey,
-      ...payload,
-    });
-    setTasks(updated);
+    try {
+      const updated = await createTaskWithPriority(tasks, user.id, {
+        task_date: selectedDateKey,
+        ...payload,
+      });
+      setTasks(updated);
+    } catch (err) {
+      void loadTasksForUser(user.id, { silent: true });
+      throw err;
+    }
   }
 
   async function handleReorderTask(activeId: string, targetId: string) {
     if (!user || !selectedDateKey) return;
-    const updated = await reorderTasksForDay(tasks, user.id, selectedDateKey, activeId, targetId);
-    setTasks(updated);
+    try {
+      const updated = await reorderTasksForDay(
+        tasks,
+        user.id,
+        selectedDateKey,
+        activeId,
+        targetId
+      );
+      setTasks(updated);
+    } catch {
+      showToast({ message: 'No se pudo guardar el orden. Reintentando sincronización…' });
+      void loadTasksForUser(user.id, { silent: true });
+    }
   }
 
   async function handleCloseTask(taskId: string, status: Exclude<TaskStatus, 'pending'>) {
     if (!user || !selectedDateKey) return;
-    const { tasks: updated, clonedTomorrowDate } = await closeTask(
-      tasks,
-      user.id,
-      selectedDateKey,
-      taskId,
-      status
-    );
-    setTasks(updated);
+    try {
+      const { tasks: updated, clonedTomorrowDate } = await closeTask(
+        tasks,
+        user.id,
+        selectedDateKey,
+        taskId,
+        status
+      );
+      setTasks(updated);
 
-    if (status === 'moved' && clonedTomorrowDate) {
-      showToast({
-        message: `Movida al ${formatShortSpanishDate(clonedTomorrowDate)}`,
-        actionLabel: 'Ver mañana',
-        actionDateKey: clonedTomorrowDate,
-      });
-    } else if (status === 'completed') {
-      showToast({ message: 'Tarea marcada como completa' });
-    } else if (status === 'incomplete') {
-      showToast({ message: 'Cerrada como incompleta' });
+      if (status === 'moved' && clonedTomorrowDate) {
+        showToast({
+          message: `Movida al ${formatShortSpanishDate(clonedTomorrowDate)}`,
+          actionLabel: 'Ver mañana',
+          actionDateKey: clonedTomorrowDate,
+        });
+      } else if (status === 'completed') {
+        showToast({ message: 'Tarea marcada como completa' });
+      } else if (status === 'incomplete') {
+        showToast({ message: 'Cerrada como incompleta' });
+      }
+    } catch {
+      showToast({ message: 'Error al guardar el cambio en la nube.' });
+      void loadTasksForUser(user.id, { silent: true });
     }
   }
 
   async function handleReopenTask(taskId: string) {
     if (!user || !selectedDateKey) return;
-    const updated = await reopenClosedTask(tasks, user.id, selectedDateKey, taskId);
-    setTasks(updated);
+    try {
+      const updated = await reopenClosedTask(tasks, user.id, selectedDateKey, taskId);
+      setTasks(updated);
+    } catch {
+      showToast({ message: 'No se pudo restaurar la tarea.' });
+      void loadTasksForUser(user.id, { silent: true });
+    }
   }
 
   async function handleDeleteTask(taskId: string) {
     if (!user || !selectedDateKey) return;
-    const updated = await deleteTaskById(tasks, user.id, selectedDateKey, taskId);
-    setTasks(updated);
+    try {
+      const updated = await deleteTaskById(tasks, user.id, selectedDateKey, taskId);
+      setTasks(updated);
+    } catch {
+      showToast({ message: 'No se pudo eliminar la tarea.' });
+      void loadTasksForUser(user.id, { silent: true });
+    }
   }
 
   if (initializing) {
@@ -201,7 +283,10 @@ export function FocusDayApp() {
     <div className="relative min-h-dvh">
       {loadingTasks && tasks.length === 0 ? (
         <div className="min-h-dvh flex items-center justify-center">
-          <Loader2 className="w-5 h-5 animate-spin text-zinc-400" aria-label="Sincronizando tareas" />
+          <Loader2
+            className="w-5 h-5 animate-spin text-zinc-400"
+            aria-label="Sincronizando tareas"
+          />
         </div>
       ) : selectedDateKey ? (
         <DayMenuView
@@ -221,6 +306,8 @@ export function FocusDayApp() {
           tasks={tasks}
           viewYear={calendarMonth.year}
           viewMonth={calendarMonth.month}
+          syncing={syncing}
+          onManualSync={handleManualSync}
           onChangeMonth={(year, month) => setCalendarMonth({ year, month })}
           onJumpToToday={handleJumpToToday}
           onSelectDate={handleSelectDate}

@@ -8,6 +8,7 @@ import {
   Cloud,
   HardDrive,
   LogOut,
+  RefreshCw,
 } from 'lucide-react';
 import type { AppUser, Task } from '@/types/task';
 import {
@@ -26,6 +27,8 @@ interface MonthlyCalendarViewProps {
   tasks: Task[];
   viewYear: number;
   viewMonth: number; // 0..11
+  syncing?: boolean;
+  onManualSync?: () => void;
   onChangeMonth: (year: number, month: number) => void;
   onJumpToToday: () => void;
   onSelectDate: (dateKey: string) => void;
@@ -43,6 +46,8 @@ export function MonthlyCalendarView({
   tasks,
   viewYear,
   viewMonth,
+  syncing = false,
+  onManualSync,
   onChangeMonth,
   onJumpToToday,
   onSelectDate,
@@ -121,11 +126,23 @@ export function MonthlyCalendarView({
 
         <div className="flex items-center gap-2 min-w-0">
           <span
-            title={user.email}
+            title={`@${user.username}`}
             className="hidden sm:inline-block text-xs text-zinc-500 truncate max-w-[180px]"
           >
-            {user.email}
+            @{user.displayName}
           </span>
+          {isSupabaseConfigured && onManualSync && (
+            <button
+              type="button"
+              onClick={onManualSync}
+              disabled={syncing}
+              aria-label="Sincronizar ahora"
+              title="Sincronizar con la nube"
+              className="w-9 h-9 rounded-xl border border-[#E7E5E0] bg-white flex items-center justify-center text-zinc-600 hover:bg-[#F1EFEA] hover:text-zinc-900 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onSignOut}
@@ -140,6 +157,19 @@ export function MonthlyCalendarView({
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-2 pb-10 flex flex-col gap-5">
+        {!isSupabaseConfigured && (
+          <div
+            role="status"
+            className="rounded-2xl border border-amber-200/90 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 leading-relaxed"
+          >
+            <strong className="font-semibold">Modo local (solo este dispositivo):</strong> tus
+            tareas y cuenta se guardan en este navegador y no se sincronizan entre PC y celular.
+            Configura <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> y{' '}
+            <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> en Vercel
+            y vuelve a desplegar para activar la sincronización en la nube.
+          </div>
+        )}
+
         {/* Calendar Surface */}
         <section
           aria-label="Calendario mensual"

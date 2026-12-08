@@ -1,3 +1,4 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { AppUser, Task, TaskCategory, TaskStatus } from '@/types/task';
 import { addDays } from './dates';
 import {
@@ -13,16 +14,63 @@ import {
 import {
   applyTaskClosure,
   getNextPriority,
+  getSortedPending,
   insertPendingAtPriority,
   movePendingTask,
   normalizeDayPending,
 } from './priority';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 
+const CLOUD_TOKEN_KEY = 'agendaj_cloud_session_token_v1';
+
+let activeSyncChannel: RealtimeChannel | null = null;
+
+function getStoredCloudToken(): string | null {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return null;
+  }
+  return window.localStorage.getItem(CLOUD_TOKEN_KEY);
+}
+
+function setStoredCloudToken(token: string | null): void {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return;
+  }
+  if (!token) {
+    window.localStorage.removeItem(CLOUD_TOKEN_KEY);
+  } else {
+    window.localStorage.setItem(CLOUD_TOKEN_KEY, token);
+  }
+}
+
+function parseRpcUser(raw: unknown): AppUser | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || typeof obj.username !== 'string') return null;
+  return {
+    id: obj.id,
+    username: obj.username,
+    displayName:
+      typeof obj.display_name === 'string' && obj.display_name.trim()
+        ? obj.display_name
+        : obj.username,
+  };
+}
+
+function notifyOtherDevices(): void {
+  if (!activeSyncChannel) return;
+  void activeSyncChannel
+    .send({
+      type: 'broadcast',
+      event: 'tasks_changed',
+      payload: { ts: Date.now() },
+    })
+    .catch(() => undefined);
+}
+
 export interface AuthResult {
   user?: AppUser;
   error?: string;
-  needsEmailConfirmation?: boolean;
 }
 
 export async function fetchCurrentUser(): Promise<AppUser | null> {
@@ -31,81 +79,80 @@ export async function fetchCurrentUser(): Promise<AppUser | null> {
     return getLocalSession();
   }
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
+  const token = getStoredCloudToken();
+  if (!token) {
     return null;
   }
 
-  return {
-    id: data.user.id,
-    email: data.user.email ?? '',
-  };
-}
-
-export async function signInWithEmail(email: string, password: string): Promise<AuthResult> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return localSignIn(email, password);
+  const { data, error } = await supabase.rpc('agendaj_me', { p_token: token });
+  if (error || !data) {
+    setStoredCloudToken(null);
+    return null;
   }
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
-    password,
+  const user = parseRpcUser(data);
+  if (!user) {
+    setStoredCloudToken(null);
+    return null;
+  }
+
+  return user;
+}
+
+export async function signInWithUsername(
+  username: string,
+  password: string
+): Promise<AuthResult> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return localSignIn(username, password);
+  }
+
+  const { data, error } = await supabase.rpc('agendaj_login', {
+    p_username: username.trim(),
+    p_password: password,
   });
 
   if (error) {
-    if (error.message.toLowerCase().includes('invalid login credentials')) {
-      return { error: 'Correo o contraseña incorrectos.' };
-    }
-    if (error.message.toLowerCase().includes('email not confirmed')) {
-      return { error: 'Confirma tu correo electrónico antes de iniciar sesión.' };
-    }
-    return { error: error.message };
+    return { error: error.message || 'Usuario o contraseña incorrectos.' };
   }
 
-  if (!data.user) {
-    return { error: 'No se pudo iniciar sesión. Intenta de nuevo.' };
+  const payload = data as { token?: string; user?: unknown } | null;
+  const user = parseRpcUser(payload?.user);
+  if (!payload?.token || !user) {
+    return { error: 'No se pudo iniciar sesión. Intenta nuevamente.' };
   }
 
-  return {
-    user: {
-      id: data.user.id,
-      email: data.user.email ?? email.trim(),
-    },
-  };
+  setStoredCloudToken(payload.token);
+  return { user };
 }
 
-export async function signUpWithEmail(email: string, password: string): Promise<AuthResult> {
+export async function signUpWithUsername(
+  username: string,
+  password: string
+): Promise<AuthResult> {
   const supabase = getSupabaseClient();
   if (!supabase) {
-    return localSignUp(email, password);
+    return localSignUp(username, password);
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
-    password,
+  const { data, error } = await supabase.rpc('agendaj_register', {
+    p_username: username.trim(),
+    p_password: password,
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: error.message || 'No se pudo crear el usuario.' };
   }
 
-  if (!data.user) {
-    return { error: 'No se pudo crear la cuenta.' };
+  const payload = data as { token?: string; user?: unknown } | null;
+  const user = parseRpcUser(payload?.user);
+  if (!payload?.token || !user) {
+    return { error: 'No se pudo crear la cuenta. Intenta nuevamente.' };
   }
 
-  if (!data.session) {
-    return {
-      needsEmailConfirmation: true,
-    };
-  }
-
-  return {
-    user: {
-      id: data.user.id,
-      email: data.user.email ?? email.trim(),
-    },
-  };
+  setStoredCloudToken(payload.token);
+  return { user };
 }
 
 export async function enterLocalDemoAccount(): Promise<AppUser> {
@@ -118,7 +165,12 @@ export async function signOutUser(): Promise<void> {
     localSignOut();
     return;
   }
-  await supabase.auth.signOut();
+
+  const token = getStoredCloudToken();
+  setStoredCloudToken(null);
+  if (token) {
+    await supabase.rpc('agendaj_logout', { p_token: token });
+  }
 }
 
 export async function fetchAllUserTasks(userId: string): Promise<Task[]> {
@@ -127,13 +179,14 @@ export async function fetchAllUserTasks(userId: string): Promise<Task[]> {
     return loadLocalTasks(userId);
   }
 
-  const { data, error } = await supabase
-    .from('tasks')
-    .select('id, user_id, task_date, title, category, priority, status, created_at')
-    .eq('user_id', userId)
-    .order('task_date', { ascending: true })
-    .order('priority', { ascending: true })
-    .order('created_at', { ascending: true });
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión no encontrada. Vuelve a iniciar sesión.');
+  }
+
+  const { data, error } = await supabase.rpc('agendaj_list_tasks', {
+    p_token: token,
+  });
 
   if (error) {
     throw new Error(`No se pudieron cargar tus tareas: ${error.message}`);
@@ -152,65 +205,47 @@ export async function createTaskWithPriority(
     priority: number;
   }
 ): Promise<Task[]> {
-  const dayTasks = allTasks.filter((t) => t.task_date === payload.task_date);
-  const otherTasks = allTasks.filter((t) => t.task_date !== payload.task_date);
-
-  const draftTask: Task = {
-    id: createLocalTaskId(),
-    user_id: userId,
-    task_date: payload.task_date,
-    title: payload.title.trim(),
-    category: payload.category,
-    priority: payload.priority,
-    status: 'pending',
-    created_at: new Date().toISOString(),
-  };
-
-  const { tasks: nextDayTasks, shiftedExisting, inserted } = insertPendingAtPriority(
-    dayTasks,
-    draftTask,
-    payload.priority
-  );
-
   const supabase = getSupabaseClient();
   if (!supabase) {
+    const dayTasks = allTasks.filter((t) => t.task_date === payload.task_date);
+    const otherTasks = allTasks.filter((t) => t.task_date !== payload.task_date);
+
+    const draftTask: Task = {
+      id: createLocalTaskId(),
+      user_id: userId,
+      task_date: payload.task_date,
+      title: payload.title.trim(),
+      category: payload.category,
+      priority: payload.priority,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+
+    const { tasks: nextDayTasks } = insertPendingAtPriority(dayTasks, draftTask, payload.priority);
     const merged = [...otherTasks, ...nextDayTasks];
     saveLocalTasks(userId, merged);
     return merged;
   }
 
-  // Update shifted priorities first so order stays coherent
-  if (shiftedExisting.length > 0) {
-    await Promise.all(
-      shiftedExisting.map((t) =>
-        supabase
-          .from('tasks')
-          .update({ priority: t.priority })
-          .eq('id', t.id)
-          .eq('user_id', userId)
-      )
-    );
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión inválida. Vuelve a iniciar sesión.');
   }
 
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert({
-      user_id: userId,
-      task_date: inserted.task_date,
-      title: inserted.title,
-      category: inserted.category,
-      priority: inserted.priority,
-      status: 'pending',
-    })
-    .select('id, user_id, task_date, title, category, priority, status, created_at')
-    .single();
+  const { error } = await supabase.rpc('agendaj_create_task', {
+    p_token: token,
+    p_task_date: payload.task_date,
+    p_title: payload.title.trim(),
+    p_category: payload.category,
+    p_priority: payload.priority,
+  });
 
-  if (error || !data) {
-    throw new Error(error?.message ?? 'No se pudo guardar la tarea.');
+  if (error) {
+    throw new Error(error.message || 'No se pudo guardar la tarea.');
   }
 
-  const finalDayTasks = nextDayTasks.map((t) => (t.id === inserted.id ? (data as Task) : t));
-  return [...otherTasks, ...finalDayTasks];
+  notifyOtherDevices();
+  return fetchAllUserTasks(userId);
 }
 
 export async function reorderTasksForDay(
@@ -226,24 +261,32 @@ export async function reorderTasksForDay(
   const { tasks: nextDayTasks, changed } = movePendingTask(dayTasks, activeId, targetId);
   if (changed.length === 0) return allTasks;
 
-  const merged = [...otherTasks, ...nextDayTasks];
   const supabase = getSupabaseClient();
   if (!supabase) {
+    const merged = [...otherTasks, ...nextDayTasks];
     saveLocalTasks(userId, merged);
     return merged;
   }
 
-  await Promise.all(
-    changed.map((t) =>
-      supabase
-        .from('tasks')
-        .update({ priority: t.priority })
-        .eq('id', t.id)
-        .eq('user_id', userId)
-    )
-  );
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión inválida. Vuelve a iniciar sesión.');
+  }
 
-  return merged;
+  const orderedPendingIds = getSortedPending(nextDayTasks).map((t) => t.id);
+
+  const { error } = await supabase.rpc('agendaj_reorder_tasks', {
+    p_token: token,
+    p_task_date: taskDate,
+    p_ordered_ids: orderedPendingIds,
+  });
+
+  if (error) {
+    throw new Error(`No se pudo guardar el nuevo orden: ${error.message}`);
+  }
+
+  notifyOtherDevices();
+  return [...otherTasks, ...nextDayTasks];
 }
 
 export async function closeTask(
@@ -253,90 +296,58 @@ export async function closeTask(
   taskId: string,
   status: Exclude<TaskStatus, 'pending'>
 ): Promise<{ tasks: Task[]; clonedTomorrowDate?: string }> {
-  const dayTasks = allTasks.filter((t) => t.task_date === taskDate);
-  const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
-
-  const { tasks: nextDayTasks, updatedTask, renumbered } = applyTaskClosure(
-    dayTasks,
-    taskId,
-    status
-  );
-
-  if (!updatedTask) {
-    return { tasks: allTasks };
-  }
-
-  let extraTasks: Task[] = [];
-  let clonedTomorrowDate: string | undefined;
-
-  // "Continuar mañana": clone title + category to date + 1 day with next available priority
-  if (status === 'moved') {
-    const tomorrowKey = addDays(taskDate, 1);
-    clonedTomorrowDate = tomorrowKey;
-    const tomorrowTasks = otherTasks.filter((t) => t.task_date === tomorrowKey);
-    const tomorrowPriority = getNextPriority(tomorrowTasks);
-
-    const clonedTask: Task = {
-      id: createLocalTaskId(),
-      user_id: userId,
-      task_date: tomorrowKey,
-      title: updatedTask.title,
-      category: updatedTask.category,
-      priority: tomorrowPriority,
-      status: 'pending',
-      created_at: new Date().toISOString(),
-    };
-    extraTasks = [clonedTask];
-  }
-
+  const tomorrowKey = status === 'moved' ? addDays(taskDate, 1) : undefined;
   const supabase = getSupabaseClient();
+
   if (!supabase) {
+    const dayTasks = allTasks.filter((t) => t.task_date === taskDate);
+    const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
+
+    const { tasks: nextDayTasks, updatedTask } = applyTaskClosure(dayTasks, taskId, status);
+    if (!updatedTask) {
+      return { tasks: allTasks };
+    }
+
+    const extraTasks: Task[] = [];
+    if (status === 'moved' && tomorrowKey) {
+      const tomorrowTasks = otherTasks.filter((t) => t.task_date === tomorrowKey);
+      const tomorrowPriority = getNextPriority(tomorrowTasks);
+      extraTasks.push({
+        id: createLocalTaskId(),
+        user_id: userId,
+        task_date: tomorrowKey,
+        title: updatedTask.title,
+        category: updatedTask.category,
+        priority: tomorrowPriority,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      });
+    }
+
     const merged = [...otherTasks, ...nextDayTasks, ...extraTasks];
     saveLocalTasks(userId, merged);
-    return { tasks: merged, clonedTomorrowDate };
+    return { tasks: merged, clonedTomorrowDate: tomorrowKey };
   }
 
-  const updateOps = [
-    supabase
-      .from('tasks')
-      .update({ status })
-      .eq('id', taskId)
-      .eq('user_id', userId),
-    ...renumbered.map((t) =>
-      supabase
-        .from('tasks')
-        .update({ priority: t.priority })
-        .eq('id', t.id)
-        .eq('user_id', userId)
-    ),
-  ];
-
-  await Promise.all(updateOps);
-
-  if (extraTasks.length > 0) {
-    const clone = extraTasks[0];
-    const { data, error } = await supabase
-      .from('tasks')
-      .insert({
-        user_id: userId,
-        task_date: clone.task_date,
-        title: clone.title,
-        category: clone.category,
-        priority: clone.priority,
-        status: 'pending',
-      })
-      .select('id, user_id, task_date, title, category, priority, status, created_at')
-      .single();
-
-    if (!error && data) {
-      extraTasks = [data as Task];
-    }
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión inválida. Vuelve a iniciar sesión.');
   }
 
-  return {
-    tasks: [...otherTasks, ...nextDayTasks, ...extraTasks],
-    clonedTomorrowDate,
-  };
+  const { error } = await supabase.rpc('agendaj_close_task', {
+    p_token: token,
+    p_task_id: taskId,
+    p_status: status,
+    p_clone_to_date: tomorrowKey ?? null,
+  });
+
+  if (error) {
+    throw new Error(`No se pudo actualizar la tarea: ${error.message}`);
+  }
+
+  notifyOtherDevices();
+  const fresh = await fetchAllUserTasks(userId);
+  return { tasks: fresh, clonedTomorrowDate: tomorrowKey };
 }
 
 export async function reopenClosedTask(
@@ -345,28 +356,36 @@ export async function reopenClosedTask(
   taskDate: string,
   taskId: string
 ): Promise<Task[]> {
-  const dayTasks = allTasks.filter((t) => t.task_date === taskDate);
-  const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
-
-  const nextPriority = getNextPriority(dayTasks);
-  const nextDayTasks = dayTasks.map((t) =>
-    t.id === taskId ? { ...t, status: 'pending' as const, priority: nextPriority } : t
-  );
-  const merged = [...otherTasks, ...nextDayTasks];
-
   const supabase = getSupabaseClient();
   if (!supabase) {
+    const dayTasks = allTasks.filter((t) => t.task_date === taskDate);
+    const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
+
+    const nextPriority = getNextPriority(dayTasks);
+    const nextDayTasks = dayTasks.map((t) =>
+      t.id === taskId ? { ...t, status: 'pending' as const, priority: nextPriority } : t
+    );
+    const merged = [...otherTasks, ...nextDayTasks];
     saveLocalTasks(userId, merged);
     return merged;
   }
 
-  await supabase
-    .from('tasks')
-    .update({ status: 'pending', priority: nextPriority })
-    .eq('id', taskId)
-    .eq('user_id', userId);
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión inválida. Vuelve a iniciar sesión.');
+  }
 
-  return merged;
+  const { error } = await supabase.rpc('agendaj_reopen_task', {
+    p_token: token,
+    p_task_id: taskId,
+  });
+
+  if (error) {
+    throw new Error(`No se pudo restaurar la tarea: ${error.message}`);
+  }
+
+  notifyOtherDevices();
+  return fetchAllUserTasks(userId);
 }
 
 export async function deleteTaskById(
@@ -375,33 +394,33 @@ export async function deleteTaskById(
   taskDate: string,
   taskId: string
 ): Promise<Task[]> {
-  const remainingDay = allTasks.filter((t) => t.task_date === taskDate && t.id !== taskId);
-  const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
-
-  const { tasks: normalizedDay, changed } = normalizeDayPending(remainingDay);
-  const merged = [...otherTasks, ...normalizedDay];
-
   const supabase = getSupabaseClient();
   if (!supabase) {
+    const remainingDay = allTasks.filter((t) => t.task_date === taskDate && t.id !== taskId);
+    const otherTasks = allTasks.filter((t) => t.task_date !== taskDate);
+
+    const { tasks: normalizedDay } = normalizeDayPending(remainingDay);
+    const merged = [...otherTasks, ...normalizedDay];
     saveLocalTasks(userId, merged);
     return merged;
   }
 
-  await supabase.from('tasks').delete().eq('id', taskId).eq('user_id', userId);
-
-  if (changed.length > 0) {
-    await Promise.all(
-      changed.map((t) =>
-        supabase
-          .from('tasks')
-          .update({ priority: t.priority })
-          .eq('id', t.id)
-          .eq('user_id', userId)
-      )
-    );
+  const token = getStoredCloudToken();
+  if (!token) {
+    throw new Error('Sesión inválida. Vuelve a iniciar sesión.');
   }
 
-  return merged;
+  const { error } = await supabase.rpc('agendaj_delete_task', {
+    p_token: token,
+    p_task_id: taskId,
+  });
+
+  if (error) {
+    throw new Error(`No se pudo eliminar la tarea: ${error.message}`);
+  }
+
+  notifyOtherDevices();
+  return fetchAllUserTasks(userId);
 }
 
 export function subscribeToRealtimeTasks(
@@ -414,22 +433,24 @@ export function subscribeToRealtimeTasks(
   }
 
   const channel = supabase
-    .channel(`agendaj-tasks-${userId}`)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'tasks',
-        filter: `user_id=eq.${userId}`,
+    .channel(`agendaj-sync-${userId}`, {
+      config: {
+        broadcast: { self: false },
       },
-      () => {
-        onSyncNeeded();
+    })
+    .on('broadcast', { event: 'tasks_changed' }, () => {
+      onSyncNeeded();
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        activeSyncChannel = channel;
       }
-    )
-    .subscribe();
+    });
 
   return () => {
+    if (activeSyncChannel === channel) {
+      activeSyncChannel = null;
+    }
     supabase.removeChannel(channel);
   };
 }

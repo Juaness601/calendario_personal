@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { ArrowRight, Cloud, Eye, EyeOff, HardDrive, Loader2 } from 'lucide-react';
 import type { AppUser } from '@/types/task';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { enterLocalDemoAccount, signInWithEmail, signUpWithEmail } from '@/lib/taskService';
+import {
+  enterLocalDemoAccount,
+  signInWithUsername,
+  signUpWithUsername,
+} from '@/lib/taskService';
 import { AgendaJLogo } from './AgendaJLogo';
 
 interface AuthViewProps {
@@ -13,35 +17,25 @@ interface AuthViewProps {
 
 export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
-    setInfoMessage(null);
     setSubmitting(true);
 
     try {
       const result =
         mode === 'login'
-          ? await signInWithEmail(email, password)
-          : await signUpWithEmail(email, password);
+          ? await signInWithUsername(username, password)
+          : await signUpWithUsername(username, password);
 
       if (result.error) {
         setErrorMessage(result.error);
-        return;
-      }
-
-      if (result.needsEmailConfirmation) {
-        setInfoMessage(
-          'Cuenta creada. Revisa tu correo electrónico para confirmar el acceso y luego inicia sesión.'
-        );
-        setMode('login');
         return;
       }
 
@@ -90,7 +84,6 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               onClick={() => {
                 setMode('login');
                 setErrorMessage(null);
-                setInfoMessage(null);
               }}
               className={`h-10 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'login'
@@ -107,7 +100,6 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               onClick={() => {
                 setMode('register');
                 setErrorMessage(null);
-                setInfoMessage(null);
               }}
               className={`h-10 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'register'
@@ -115,26 +107,29 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
-              Crear cuenta
+              Crear usuario
             </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
               <label
-                htmlFor="auth-email"
+                htmlFor="auth-username"
                 className="block text-sm font-medium text-zinc-800 mb-1.5"
               >
-                Correo electrónico
+                Usuario
               </label>
               <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
+                id="auth-username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="tu@correo.com"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="ej. juan"
                 className="w-full h-11 px-3.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:bg-white focus:border-zinc-900 focus:outline-none"
               />
             </div>
@@ -152,10 +147,10 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   required
-                  minLength={6}
+                  minLength={4}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Mínimo 4 caracteres"
                   className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-[#E7E5E0] bg-[#FAF9F7] text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors focus:bg-white focus:border-zinc-900 focus:outline-none"
                 />
                 <button
@@ -178,15 +173,6 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               </div>
             )}
 
-            {infoMessage && (
-              <div
-                role="status"
-                className="rounded-xl bg-emerald-50 border border-emerald-200/80 px-3.5 py-2.5 text-sm text-emerald-800"
-              >
-                {infoMessage}
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={submitting}
@@ -199,7 +185,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 </>
               ) : (
                 <>
-                  <span>{mode === 'login' ? 'Entrar a mi calendario' : 'Crear cuenta'}</span>
+                  <span>{mode === 'login' ? 'Entrar a mi calendario' : 'Crear usuario'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -224,12 +210,12 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           {isSupabaseConfigured ? (
             <>
               <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Sincronización en tiempo real conectada con Supabase</span>
+              <span>Sincronización en la nube conectada con Supabase</span>
             </>
           ) : (
             <>
               <HardDrive className="w-3.5 h-3.5 text-amber-600" />
-              <span>Modo local activo · Configura Supabase para sincronizar en la nube</span>
+              <span>Modo local activo · Configura Supabase para sincronizar PC y celular</span>
             </>
           )}
         </div>

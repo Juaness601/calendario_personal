@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agendaj-shell-v2';
+const CACHE_NAME = 'agendaj-shell-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',

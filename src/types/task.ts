@@ -22,8 +22,8 @@ export interface Task {
 
 export interface AppUser {
   id: string;
-  email: string;
-  name?: string;
+  username: string;
+  displayName: string;
 }
 
 export interface CategoryMeta {
